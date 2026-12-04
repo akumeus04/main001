@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>My Apps Hub</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
+
+    <!-- PWA Setup -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f1115" id="themeColorMeta">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Apps Hub">
+    <link rel="apple-touch-icon" href="logo-192.png">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Service Worker Registration -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' })
+            .then(() => console.log('Hub Service Worker registered'))
+            .catch(err => console.error('Hub Service Worker failed', err));
+        });
+      }
+    </script>
+
+    <!-- Prevent theme flash on load -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('hub-theme');
+          var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --brand-red: #e12d1f;
+            --brand-red-soft: rgba(225, 45, 31, 0.1);
+            --brand-dark: #111318;
+            --bg: #f3f5f8;
+            --bg-accent-1: rgba(225, 45, 31, 0.08);
+            --bg-accent-2: rgba(37, 99, 235, 0.06);
+            --surface: #ffffff;
+            --surface-2: #f8f9fb;
+            --surface-glass: rgba(255, 255, 255, 0.8);
+            --text: #111827;
+            --text-2: #4b5563;
+            --text-3: #8b94a3;
+            --border: rgba(17, 24, 39, 0.08);
+            --border-strong: rgba(17, 24, 39, 0.14);
+            --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+            --shadow-md: 0 8px 24px -8px rgba(16, 24, 40, 0.1), 0 2px 6px -2px rgba(16, 24, 40, 0.04);
+            --shadow-lg: 0 20px 44px -16px rgba(16, 24, 40, 0.16);
+            --radius-card: 20px;
+            --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        :root[data-theme="dark"] {
+            --brand-red: #ff4d3f;
+            --brand-red-soft: rgba(255, 77, 63, 0.14);
+            --bg: #0c0e13;
+            --bg-accent-1: rgba(255, 77, 63, 0.11);
+            --bg-accent-2: rgba(59, 130, 246, 0.09);
+            --surface: #151821;
+            --surface-2: #1c202c;
+            --surface-glass: rgba(21, 24, 33, 0.78);
+            --text: #f3f4f6;
+            --text-2: #9ca3af;
+            --text-3: #6b7280;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-strong: rgba(255, 255, 255, 0.15);
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 10px 28px -10px rgba(0, 0, 0, 0.55);
+            --shadow-lg: 0 24px 48px -16px rgba(0, 0, 0, 0.75);
+        }
+
+        html {
+            -webkit-text-size-adjust: 100%;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(600px circle at 10% -5%, var(--bg-accent-1), transparent 60%),
+                radial-gradient(500px circle at 95% 5%, var(--bg-accent-2), transparent 60%);
+            background-attachment: fixed;
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            line-height: 1.45;
+        }
+        button, input { font: inherit; color: inherit; }
+        :focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; }
+
+        /* ══ LOGIN SCREEN ══ */
+        .login-overlay {
+            position: fixed; inset: 0; z-index: 9999;
+            background:
+                radial-gradient(600px circle at 20% 20%, rgba(225, 45, 31, 0.22), transparent 60%),
+                radial-gradient(500px circle at 80% 80%, rgba(37, 99, 235, 0.16), transparent 60%),
+                rgba(11, 13, 18, 0.92);
+            -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(18px);
+            display: flex; align-items: center; justify-content: center;
+            padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+        }
+        .login-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            padding: 38px 28px 32px;
+            width: 100%; max-width: 390px;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+            animation: loginPop 0.5s var(--ease);
+        }
+        @keyframes loginPop {
+            from { opacity: 0; transform: scale(0.94) translateY(14px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .login-logo {
+            width: 68px; height: 68px; border-radius: 20px;
+            background: linear-gradient(135deg, #f04134, #b91c1c);
+            display: grid; place-items: center;
+            font-size: 32px; margin: 0 auto 20px; color: #fff;
+            box-shadow: 0 12px 28px -8px rgba(225, 45, 31, 0.5);
+            will-change: transform;
+            animation: float 4s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50%      { transform: translateY(-5px); }
+        }
+        @media (min-width: 600px) {
+            .login-card { padding: 44px 36px 36px; }
+            .login-logo { animation-duration: 7s; }
+        }
+        .login-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+            color: var(--brand-red); background: var(--brand-red-soft);
+            padding: 4px 10px; border-radius: 999px; margin-bottom: 12px;
+        }
+        .login-card h2 { font-weight: 800; font-size: 1.55rem; letter-spacing: -0.02em; margin-bottom: 6px; }
+        .login-card p { font-size: 0.88rem; color: var(--text-2); margin-bottom: 26px; }
+
+        .login-error {
+            display: none; background: rgba(225, 45, 31, 0.1); color: var(--brand-red);
+            padding: 12px 14px; border-radius: 12px; margin-bottom: 18px;
+            font-size: 0.83rem; font-weight: 600;
+            border: 1px solid rgba(225, 45, 31, 0.25); text-align: left;
+        }
+        .btn-login {
+            width: 100%; padding: 14px 16px;
+            background: var(--surface-2); color: var(--text);
+            border: 1px solid var(--border-strong);
+            border-radius: 14px; font-size: 0.94rem; font-weight: 600;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+            transition: transform 0.2s var(--ease), border-color 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .btn-login:hover:not(:disabled) {
+            background: var(--surface);
+            border-color: var(--brand-red);
+            box-shadow: 0 0 0 3px var(--brand-red-soft);
+            transform: translateY(-1px);
+        }
+        .btn-login:active:not(:disabled) { transform: scale(0.98); }
+        .btn-login:disabled { opacity: 0.65; cursor: not-allowed; }
+        .spinner {
+            width: 16px; height: 16px; border: 2px solid var(--border-strong);
+            border-top-color: var(--brand-red); border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ══ MAIN HUB ══ */
+        .app-shell {
+            display: none;
+            min-height: 100dvh;
+            padding-bottom: calc(48px + env(safe-area-inset-bottom));
+        }
+        .app-shell.visible { display: block; animation: fadeIn 0.35s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Sticky Glass Topbar */
+        .topbar {
+            position: sticky; top: 0; z-index: 40;
+            background: var(--surface-glass);
+            -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+        }
+        .topbar-inner {
+            max-width: 1120px; margin: 0 auto;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .brand {
+            display: flex; align-items: center; gap: 11px; min-width: 0;
+        }
+        .brand-mark {
+            width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+            background: linear-gradient(135deg, #f04134, #b91c1c);
+            display: grid; place-items: center; font-size: 19px; color: #fff;
+            box-shadow: 0 6px 14px -4px rgba(225, 45, 31, 0.45);
+        }
+        .brand-text { min-width: 0; }
+        .brand-title {
+            font-size: 1rem; font-weight: 700; letter-spacing: -0.015em;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .brand-sub {
+            font-size: 0.74rem; color: var(--text-3);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+        .user-pill {
+            display: none; align-items: center; gap: 8px;
+            padding: 4px 10px 4px 4px; border-radius: 999px;
+            background: var(--surface-2); border: 1px solid var(--border);
+            font-size: 0.78rem; font-weight: 600; color: var(--text-2);
+            max-width: 180px;
+        }
+        .user-pill.show { display: flex; }
+        .user-pill img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .user-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .btn-icon, .btn-install {
+            height: 38px; border-radius: 11px;
+            background: var(--surface-2); border: 1px solid var(--border);
+            cursor: pointer; color: var(--text-2);
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s var(--ease);
+        }
+        .btn-icon { width: 38px; }
+        .btn-icon:hover { background: var(--surface); border-color: var(--border-strong); color: var(--text); transform: translateY(-1px); }
+        .btn-icon.danger:hover { border-color: var(--brand-red); color: var(--brand-red); background: var(--brand-red-soft); }
+        .btn-icon:active, .btn-install:active { transform: scale(0.95); }
+
+        .btn-install {
+            display: none; padding: 0 13px; font-size: 0.8rem; font-weight: 600;
+            background: var(--brand-red); border-color: var(--brand-red); color: #fff;
+            box-shadow: 0 6px 16px -6px rgba(225, 45, 31, 0.55);
+        }
+        .btn-install.show { display: inline-flex; animation: popIn 0.4s var(--ease); }
+        .btn-install:hover { filter: brightness(1.06); transform: translateY(-1px); }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: scale(1); } }
+
+        .btn-icon svg, .btn-install svg { width: 17px; height: 17px; flex-shrink: 0; }
+        .icon-sun { display: none; }
+        .icon-moon { display: block; }
+        :root[data-theme="dark"] .icon-sun { display: block; }
+        :root[data-theme="dark"] .icon-moon { display: none; }
+
+        /* Content Container */
+        .hub-container {
+            max-width: 1120px; margin: 0 auto; padding: 20px 16px 0;
+        }
+
+        /* Hero / Greeting + Controls */
+        .hub-hero {
+            display: flex; flex-direction: column; gap: 14px;
+            margin-bottom: 18px;
+        }
+        .hero-row {
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .hero-greeting h1 {
+            font-size: 1.45rem; font-weight: 800; letter-spacing: -0.025em;
+        }
+        .hero-greeting p {
+            font-size: 0.85rem; color: var(--text-2); margin-top: 2px;
+        }
+
+        .search-wrap {
+            position: relative; width: 100%;
+        }
+        .search-wrap svg {
+            position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+            width: 16px; height: 16px; color: var(--text-3); pointer-events: none;
+        }
+        .search-input {
+            width: 100%; height: 42px;
+            padding: 0 58px 0 38px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            box-shadow: var(--shadow-sm);
+            font-size: 0.88rem; color: var(--text);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input::placeholder { color: var(--text-3); }
+        .search-input:focus {
+            outline: none;
+            border-color: var(--brand-red);
+            box-shadow: 0 0 0 3px var(--brand-red-soft);
+        }
+        .search-kbd {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            font-size: 0.7rem; font-weight: 600; color: var(--text-3);
+            background: var(--surface-2); border: 1px solid var(--border);
+            padding: 2px 7px; border-radius: 6px; pointer-events: none;
+            display: none;
+        }
+        .search-clear {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            width: 24px; height: 24px; border-radius: 50%; border: 0;
+            background: var(--surface-2); color: var(--text-2); cursor: pointer;
+            display: none; align-items: center; justify-content: center; font-size: 0.85rem;
+        }
+        .search-clear.show { display: flex; }
+
+        /* Category Filter Pills */
+        .filter-bar {
+            display: flex; align-items: center; gap: 8px;
+            overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+        }
+        .filter-bar::-webkit-scrollbar { display: none; }
+        .filter-pill {
+            flex: 0 0 auto;
+            padding: 7px 14px; border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-2); font-size: 0.8rem; font-weight: 600;
+            cursor: pointer; white-space: nowrap;
+            transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
+        }
+        .filter-pill:hover { border-color: var(--border-strong); color: var(--text); }
+        .filter-pill.active {
+            background: var(--text); color: var(--surface); border-color: transparent;
+        }
+        .filter-pill:active { transform: scale(0.96); }
+        .apps-count {
+            margin-left: auto; flex-shrink: 0;
+            font-size: 0.76rem; font-weight: 600; color: var(--text-3);
+            padding-left: 8px;
+        }
+
+        /* Grid */
+        .apps-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        /* App Cards */
+        .app-card {
+            position: relative; overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-card);
+            padding: 18px 14px 16px;
+            text-decoration: none; color: var(--text);
+            box-shadow: var(--shadow-sm);
+            display: flex; flex-direction: column; justify-content: space-between;
+            gap: 14px; min-height: 148px;
+            transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease), border-color 0.25s;
+            opacity: 0;
+            animation: cardIn 0.55s var(--ease) forwards;
+            animation-delay: calc(var(--i, 0) * 45ms);
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(16px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .app-card::before {
+            content: ""; position: absolute; inset: 0; pointer-events: none;
+            background: radial-gradient(240px circle at 18% 12%, var(--card-glow, var(--brand-red-soft)), transparent 70%);
+            opacity: 0.55; transition: opacity 0.3s;
+        }
+
+        .card-top {
+            position: relative; z-index: 1;
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+        }
+        .app-icon-wrap {
+            width: 52px; height: 52px; border-radius: 15px;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px; overflow: hidden; flex-shrink: 0;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+            transition: transform 0.35s var(--ease), border-color 0.25s, box-shadow 0.3s;
+        }
+        .app-icon-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        .app-open {
+            width: 28px; height: 28px; border-radius: 9px;
+            background: var(--surface-2); border: 1px solid var(--border);
+            color: var(--text-3);
+            display: grid; place-items: center; flex-shrink: 0;
+            transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.3s var(--ease);
+        }
+        .app-open svg { width: 14px; height: 14px; }
+
+        .card-body {
+            position: relative; z-index: 1;
+            display: flex; flex-direction: column; gap: 4px;
+            text-align: left; min-width: 0;
+        }
+        .app-name {
+            font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25;
+            transition: color 0.2s;
+        }
+        .app-meta {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 0.72rem; color: var(--text-3);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .app-tag {
+            font-weight: 600; color: var(--text-2);
+            background: var(--surface-2); border: 1px solid var(--border);
+            padding: 1px 7px; border-radius: 6px; font-size: 0.67rem; flex-shrink: 0;
+        }
+        .app-host {
+            overflow: hidden; text-overflow: ellipsis; display: none;
+        }
+
+        @media (hover: hover) {
+            .app-card:hover {
+                transform: translateY(-4px);
+                box-shadow: var(--shadow-md);
+                border-color: var(--border-strong);
+            }
+            .app-card:hover::before { opacity: 1; }
+            .app-card:hover .app-icon-wrap {
+                transform: scale(1.08) rotate(-3deg);
+                border-color: var(--brand-red);
+            }
+            .app-card:hover .app-open {
+                background: var(--brand-red); border-color: var(--brand-red); color: #fff;
+                transform: translate(2px, -2px);
+            }
+            .app-card:hover .app-name { color: var(--brand-red); }
+        }
+        .app-card:active { transform: scale(0.97); transition-duration: 0.1s; }
+
+        /* Empty search state */
+        .empty-state {
+            display: none; text-align: center; padding: 48px 20px;
+            background: var(--surface); border: 1px dashed var(--border-strong);
+            border-radius: var(--radius-card); color: var(--text-2);
+        }
+        .empty-state.show { display: block; }
+        .empty-state p { font-size: 0.92rem; margin-bottom: 14px; }
+        .empty-state button {
+            padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border-strong);
+            background: var(--surface-2); cursor: pointer; font-size: 0.82rem; font-weight: 600;
+        }
+
+        /* Install Banner */
+        .install-banner {
+            position: fixed; left: 12px; right: 12px;
+            bottom: calc(12px + env(safe-area-inset-bottom));
+            max-width: 460px; margin: 0 auto;
+            background: var(--brand-dark); color: #fff;
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 18px; padding: 12px 12px 12px 14px;
+            display: none; align-items: center; gap: 12px;
+            box-shadow: 0 16px 38px rgba(0,0,0,0.4);
+            z-index: 500;
+        }
+        .install-banner.show { display: flex; animation: slideUp 0.45s var(--ease); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: translateY(0); } }
+        .install-banner img { width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0; }
+        .install-banner .txt { flex: 1; min-width: 0; }
+        .install-banner .txt strong { display: block; font-size: 0.86rem; }
+        .install-banner .txt span { font-size: 0.74rem; color: #9ca3af; }
+        .install-banner button {
+            border: 0; cursor: pointer; border-radius: 10px;
+            padding: 9px 13px; font-size: 0.8rem; font-weight: 600;
+        }
+        .install-banner .go { background: var(--brand-red); color: #fff; }
+        .install-banner .later { background: transparent; color: #9ca3af; padding: 9px 6px; }
+
+        /* Tablet & Desktop Enhancements */
+        @media (min-width: 640px) {
+            .topbar { padding: calc(14px + env(safe-area-inset-top)) 28px 14px; }
+            .hub-container { padding: 28px 28px 0; }
+            .hero-row {
+                flex-direction: row; align-items: flex-end; justify-content: space-between;
+            }
+            .hero-greeting h1 { font-size: 1.75rem; }
+            .search-wrap { width: 290px; flex-shrink: 0; }
+            .search-kbd { display: inline-block; }
+            .search-clear.show ~ .search-kbd { display: none; }
+            .apps-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+            .app-card { padding: 20px; min-height: 164px; }
+            .app-icon-wrap { width: 58px; height: 58px; font-size: 28px; border-radius: 16px; }
+            .app-name { font-size: 1rem; }
+            .app-host { display: inline; }
+        }
+        @media (min-width: 980px) {
+            .apps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+        }
+        @media (max-width: 380px) {
+            .btn-install span { display: none; }
+            .btn-install { padding: 0 11px; }
+            .user-pill.show { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+            .app-card { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══ -->
+<div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+        <div class="login-logo">🚀</div>
+        <div class="login-badge">Private Workspace</div>
+        <h2>My Apps Hub</h2>
+        <p>Sign in with your authorized Google account to launch your tools.</p>
+        <div id="loginError" class="login-error"></div>
+        <button type="button" id="googleLoginBtn" class="btn-login" onclick="window.handleGoogleLogin()">
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width: 20px; height: 20px;">
+            Sign in with Google
+        </button>
+    </div>
+</div>
+
+<!-- ══ MAIN HUB ══ -->
+<div class="app-shell" id="appShell">
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">🚀</div>
+                <div class="brand-text">
+                    <div class="brand-title">My Apps Hub</div>
+                    <div class="brand-sub" id="todayDate">—</div>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <div class="user-pill" id="userPill">
+                    <img id="userAvatar" alt="">
+                    <span id="userName"></span>
+                </div>
+
+                <button type="button" class="btn-install" id="installBtn" title="Install app">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Install</span>
+                </button>
+
+                <button type="button" class="btn-icon" id="themeBtn" title="Toggle light/dark mode" aria-label="Toggle theme">
+                    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+
+                <button type="button" class="btn-icon danger" onclick="window.logout()" title="Sign Out" aria-label="Sign out">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="hub-container">
+        <section class="hub-hero">
+            <div class="hero-row">
+                <div class="hero-greeting">
+                    <h1 id="greetingText">Welcome Home</h1>
+                    <p>Select an app to launch your workspace</p>
+                </div>
+
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="search" id="searchInput" class="search-input" placeholder="Search apps…" autocomplete="off" aria-label="Search apps">
+                    <button type="button" id="searchClear" class="search-clear" aria-label="Clear search">×</button>
+                    <span class="search-kbd">/</span>
+                </div>
+            </div>
+
+            <div class="filter-bar" id="filterBar">
+                <button type="button" class="filter-pill active" data-cat="All">All</button>
+                <button type="button" class="filter-pill" data-cat="Finance">Finance</button>
+                <button type="button" class="filter-pill" data-cat="Productivity">Productivity</button>
+                <button type="button" class="filter-pill" data-cat="Utilities">Utilities</button>
+                <button type="button" class="filter-pill" data-cat="Social">Social</button>
+                <span class="apps-count" id="appsCount"></span>
+            </div>
+        </section>
+
+        <div class="apps-grid" id="appsGrid"></div>
+
+        <div class="empty-state" id="emptyState">
+            <p>No apps match your search.</p>
+            <button type="button" id="resetFiltersBtn">Show all apps</button>
+        </div>
+    </main>
+</div>
+
+<!-- Install banner -->
+<div class="install-banner" id="installBanner">
+    <img src="logo-192.png" alt="">
+    <div class="txt">
+        <strong>Install Apps Hub</strong>
+        <span>Add to your home screen for quick access</span>
+    </div>
+    <button type="button" class="later" id="installLater">Later</button>
+    <button type="button" class="go" id="installGo">Install</button>
+</div>
+
+<!-- ══ THEME, GREETING & PWA INSTALL LOGIC ══ -->
+<script>
+(function () {
+    // Theme toggle + browser status bar color sync
+    const meta = document.getElementById('themeColorMeta');
+    function syncThemeMeta() {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        if (meta) meta.setAttribute('content', isDark ? '#0c0e13' : '#f3f5f8');
+    }
+    syncThemeMeta();
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('hub-theme', next); } catch (e) {}
+        syncThemeMeta();
+    });
+
+    // Greeting & Date
+    const now = new Date();
+    const hr = now.getHours();
+    const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('greetingText').textContent = greet;
+    document.getElementById('todayDate').textContent = now.toLocaleDateString(undefined, {
+        weekday: 'short', month: 'short', day: 'numeric'
+    });
+
+    // PWA Install
+    let deferredPrompt = null;
+    const btn    = document.getElementById('installBtn');
+    const banner = document.getElementById('installBanner');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+
+    function hideAll() { btn.classList.remove('show'); banner.classList.remove('show'); }
+
+    async function doInstall() {
+        if (!deferredPrompt) return;
+        banner.classList.remove('show');
+        deferredPrompt.prompt();
+        try { await deferredPrompt.userChoice; } catch (e) {}
+        deferredPrompt = null;
+        btn.classList.remove('show');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        if (isStandalone) return;
+        deferredPrompt = e;
+        btn.classList.add('show');
+        let dismissed = false;
+        try { dismissed = sessionStorage.getItem('installDismissed') === '1'; } catch (err) {}
+        if (!dismissed) setTimeout(() => { if (deferredPrompt) banner.classList.add('show'); }, 2500);
+    });
+
+    window.addEventListener('appinstalled', () => { deferredPrompt = null; hideAll(); });
+
+    btn.addEventListener('click', doInstall);
+    document.getElementById('installGo').addEventListener('click', doInstall);
+    document.getElementById('installLater').addEventListener('click', () => {
+        banner.classList.remove('show');
+        try { sessionStorage.setItem('installDismissed', '1'); } catch (err) {}
+    });
+})();
+</script>
+
+<!-- ══ FIREBASE LOGIC ══ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAc46X6MIXI-moZ2oTy2ShiDv6IrjhVQC4",
+    authDomain: "finance-app-23309.firebaseapp.com",
+    projectId: "finance-app-23309",
+};
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+// ==========================================
+// CENTRALIZED APPS LIST
+// ==========================================
+const APPS = [
+    { name: "Pitaka Wallet",    url: "https://pitaka-wallet04.ai.studio/",                        emoji: "🌱", category: "Finance",      glow: "rgba(16, 185, 129, 0.16)" },
+    { name: "Reminder",         url: "https://akumeus04.github.io/Tools/Reminder",                emoji: "🚨", category: "Productivity", glow: "rgba(239, 68, 68, 0.15)" },
+    { name: "Car Loan Tracker", url: "https://akumeus04.github.io/pitaka-wallet/car/car_loan",    emoji: "🚘", category: "Finance",      glow: "rgba(59, 130, 246, 0.16)" },
+    { name: "Happy Home Bills", url: "https://happyhome-bills.ai.studio/",                        emoji: "🏠", category: "Finance",      glow: "rgba(245, 158, 11, 0.16)" },
+    { name: "TimeIn - TimeOut", url: "https://akumeus04.github.io/Tools/TimeIn-TimeOut",          emoji: "⏱️", category: "Productivity", glow: "rgba(14, 165, 233, 0.16)" },
+    { name: "ToPDF & Merge",    url: "https://akumeus04.github.io/Tools/ToPDFnMerge",             emoji: "📄", category: "Utilities",    glow: "rgba(139, 92, 246, 0.16)" },
+    { name: "Chubby Messenger", url: "https://tsabby-chikka.ai.studio/",                          emoji: "🌸", category: "Social",       glow: "rgba(236, 72, 153, 0.16)" },
+    { name: "Calendar",         url: "https://akumeus04.github.io/pitaka-wallet/calendar.html",   emoji: "📆", category: "Productivity", glow: "rgba(34, 197, 94, 0.15)" },
+    { name: "Calculator",       url: "https://akumeus04.github.io/pitaka-wallet/calculator.html", emoji: "🔢", category: "Finance",      glow: "rgba(15, 123, 95, 0.18)" }
+];
+
+let activeCategory = "All";
+let searchQuery = "";
+
+const searchInput = document.getElementById('searchInput');
+const searchClear = document.getElementById('searchClear');
+const filterBar   = document.getElementById('filterBar');
+const emptyState  = document.getElementById('emptyState');
+const appsCount   = document.getElementById('appsCount');
+
+function cleanHost(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); }
+    catch (e) { return ''; }
+}
+
+function renderGrid() {
+    const grid = document.getElementById('appsGrid');
+    grid.innerHTML = '';
+
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = APPS.filter(a => {
+        const catMatch = activeCategory === "All" || a.category === activeCategory;
+        const txtMatch = !q || a.name.toLowerCase().includes(q) || (a.category && a.category.toLowerCase().includes(q));
+        return catMatch && txtMatch;
+    });
+
+    appsCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`;
+    emptyState.classList.toggle('show', filtered.length === 0);
+
+    filtered.forEach((a, i) => {
+        const card = document.createElement('a');
+        card.href = a.url;
+        card.className = 'app-card';
+        card.style.setProperty('--i', i);
+        if (a.glow) card.style.setProperty('--card-glow', a.glow);
+
+        const top = document.createElement('div');
+        top.className = 'card-top';
+
+        const wrap = document.createElement('div');
+        wrap.className = 'app-icon-wrap';
+        if (a.icon) {
+            const img = document.createElement('img');
+            img.className = 'app-icon-img';
+            img.src = a.icon;
+            img.alt = '';
+            img.addEventListener('error', () => { wrap.textContent = a.emoji; });
+            wrap.appendChild(img);
+        } else {
+            wrap.textContent = a.emoji;
+        }
+
+        const arrow = document.createElement('span');
+        arrow.className = 'app-open';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
+
+        top.append(wrap, arrow);
+
+        const body = document.createElement('div');
+        body.className = 'card-body';
+
+        const name = document.createElement('div');
+        name.className = 'app-name';
+        name.textContent = a.name;
+
+        const meta = document.createElement('div');
+        meta.className = 'app-meta';
+        if (a.category) {
+            const tag = document.createElement('span');
+            tag.className = 'app-tag';
+            tag.textContent = a.category;
+            meta.appendChild(tag);
+        }
+        const host = document.createElement('span');
+        host.className = 'app-host';
+        host.textContent = cleanHost(a.url);
+        meta.appendChild(host);
+
+        body.append(name, meta);
+        card.append(top, body);
+        grid.appendChild(card);
+    });
+}
+
+// Search & Filter Listeners
+searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    searchClear.classList.toggle('show', searchQuery.length > 0);
+    renderGrid();
+});
+searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    searchClear.classList.remove('show');
+    renderGrid();
+    searchInput.focus();
+});
+filterBar.addEventListener('click', (e) => {
+    const pill = e.target.closest('.filter-pill');
+    if (!pill) return;
+    activeCategory = pill.dataset.cat;
+    filterBar.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+    renderGrid();
+});
+document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    searchClear.classList.remove('show');
+    activeCategory = 'All';
+    filterBar.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.cat === 'All'));
+    renderGrid();
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== searchInput && !e.ctrlKey && !e.metaKey) {
+        const shell = document.getElementById('appShell');
+        if (shell.classList.contains('visible')) {
+            e.preventDefault();
+            searchInput.focus();
+        }
+    }
+});
+
+// ==========================================
+// SECURITY & AUTH SETUP (SHA-256 RESTRICTED)
+// ==========================================
+// 🚨 Paste your 64-character SHA-256 email hash below (in lowercase)
+const ALLOWED_EMAIL_HASH = "24a8875545b9c0867169cc58a471fd522134a0c8ac795110f4111a9fbdae7d14";
+
+async function hashEmail(email) {
+    if (!email) return "";
+    const msgBuffer = new TextEncoder().encode(email.toLowerCase().trim());
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+const GOOGLE_BTN_HTML = `<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" style="width: 20px; height: 20px;"> Sign in with Google`;
+
+onAuthStateChanged(auth, async (user) => {
+    const btn = document.getElementById('googleLoginBtn');
+    const userPill = document.getElementById('userPill');
+
+    if (user) {
+        const userHash = await hashEmail(user.email || "");
+
+        if (userHash !== ALLOWED_EMAIL_HASH) {
+            await signOut(auth);
+            const errDiv = document.getElementById('loginError');
+            errDiv.textContent = "Access Denied: Account not authorized.";
+            errDiv.style.display = 'block';
+            btn.innerHTML = GOOGLE_BTN_HTML;
+            btn.disabled = false;
+            return;
+        }
+
+        // Populate signed-in user badge
+        const firstName = (user.displayName || user.email || '').split(' ')[0];
+        if (firstName) {
+            document.getElementById('userName').textContent = firstName;
+            const avatar = document.getElementById('userAvatar');
+            if (user.photoURL) {
+                avatar.src = user.photoURL;
+                avatar.style.display = 'block';
+            } else {
+                avatar.style.display = 'none';
+            }
+            userPill.classList.add('show');
+        }
+
+        document.getElementById('loginOverlay').style.display = 'none';
+        document.getElementById('appShell').classList.add('visible');
+        document.getElementById('loginError').style.display = 'none';
+        renderGrid();
+    } else {
+        userPill.classList.remove('show');
+        document.getElementById('loginOverlay').style.display = 'flex';
+        document.getElementById('appShell').classList.remove('visible');
+        btn.innerHTML = GOOGLE_BTN_HTML;
+        btn.disabled = false;
+    }
+});
+
+window.handleGoogleLogin = async function () {
+    const provider = new GoogleAuthProvider();
+    const btn = document.getElementById('googleLoginBtn');
+    const errDiv = document.getElementById('loginError');
+
+    btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Verifying…';
+    btn.disabled = true;
+    errDiv.style.display = 'none';
+
+    try {
+        await signInWithPopup(auth, provider);
+    } catch (error) {
+        errDiv.textContent = 'Authentication failed: ' + error.message;
+        errDiv.style.display = 'block';
+        btn.innerHTML = GOOGLE_BTN_HTML;
+        btn.disabled = false;
+    }
+};
+
+window.logout = async function () {
+    try { await signOut(auth); } catch (e) { console.error(e); }
+};
+</script>
+
+</body>
+</html>
